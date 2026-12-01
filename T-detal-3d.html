@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qo'l bilan 3D detal</title>
+<style>
+  :root{--bg:#0f2a1d;--ink:#eaf5ee;--acc:#1f7a4a;--hi:#ffd54a}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,Segoe UI,Arial,sans-serif;overflow:hidden}
+  #sahna{position:fixed;inset:0}
+  #sarlavha{position:fixed;top:14px;left:18px;font-size:clamp(20px,3vw,32px);font-weight:700}
+  #korinish{position:fixed;top:56px;left:18px;font-size:clamp(18px,2.4vw,26px);color:var(--hi);font-weight:700;min-height:1.4em}
+  #kamera{position:fixed;right:14px;top:14px;width:min(32vw,260px);aspect-ratio:4/3;border-radius:12px;overflow:hidden;border:3px solid var(--acc);background:#000;display:none}
+  #kamera video,#kamera canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);object-fit:cover}
+  #tugmalar{position:fixed;left:0;right:0;bottom:14px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:0 10px}
+  button{font:600 17px system-ui,Arial;min-height:48px;padding:0 18px;border-radius:12px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+  button.faol{background:var(--hi);color:#1b1b1b}
+  #yoriq{position:fixed;left:18px;top:100px;max-width:290px;background:rgba(0,0,0,.35);border-radius:12px;padding:12px 14px;font-size:15px}
+  #yoriq b{color:var(--hi)}
+  #holat{position:fixed;right:14px;bottom:80px;font-size:14px;opacity:.85;text-align:right;max-width:60vw}
+  @media(max-width:600px){#yoriq{display:none}#kamera{width:38vw}}
+</style>
+</head>
+<body>
+<div id="sahna"></div>
+<div id="sarlavha">T simon detal — 3D model</div>
+<div id="korinish"></div>
+<div id="kamera"><video id="video" playsinline muted></video><canvas id="belgi"></canvas></div>
+<div id="yoriq">
+  <b>✋ Kaft ochiq</b> — detalni aylantirish<br>
+  <b>🤏 Chimdish</b> — kattalashtirish / kichraytirish<br>
+  <b>☝ 1 barmoq</b> — Old ko'rinish (V)<br>
+  <b>✌ 2 barmoq</b> — Ustdan ko'rinish (H)<br>
+  <b>3 barmoq</b> — Chapdan ko'rinish (W)<br>
+  <b>✊ Musht</b> — to'xtatish
+</div>
+<div id="holat"></div>
+<div id="tugmalar">
+  <button id="bKamera">📷 Qo'l bilan boshqarish</button>
+  <button data-v="V">V</button>
+  <button data-v="H">H</button>
+  <button data-v="W">W</button>
+  <button data-v="erkin">Erkin</button>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+{
+const sahna = new THREE.Scene();
+const el = document.getElementById('sahna');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+el.appendChild(renderer.domElement);
+const kam = new THREE.PerspectiveCamera(35,1,0.1,100);
+kam.position.set(0,0,9);
+sahna.add(new THREE.HemisphereLight(0xffffff,0x335544,1.3));
+const nur = new THREE.DirectionalLight(0xffffff,1.6); nur.position.set(4,6,8); sahna.add(nur);
+
+/* ---- Detal: T simon detal (profil 80×65, qalinligi 40) ---- */
+const mat = new THREE.MeshStandardMaterial({color:0x2e8b57,roughness:.55,metalness:.05});
+const qirraMat = new THREE.LineBasicMaterial({color:0x0b1a12});
+const detal = new THREE.Group();
+const tS = new THREE.Shape();
+tS.moveTo(-12.5,0);tS.lineTo(12.5,0);tS.lineTo(12.5,50);tS.lineTo(40,50);tS.lineTo(40,65);
+tS.lineTo(-40,65);tS.lineTo(-40,50);tS.lineTo(-12.5,50);tS.lineTo(-12.5,0);
+const tGeo = new THREE.ExtrudeGeometry(tS,{depth:40,bevelEnabled:false});
+tGeo.translate(0,0,-20);
+const tMesh = new THREE.Mesh(tGeo,mat);
+tMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(tGeo,20),qirraMat));
+detal.add(tMesh);
+detal.position.y = -32;
+const ildiz = new THREE.Group();
+ildiz.scale.setScalar(0.04);
+ildiz.add(detal);
+sahna.add(ildiz);
+
+/* ---- Holat ---- */
+let maqRx = 0.45, maqRy = -0.6, maqZ = 9, rejim = 'erkin';
+const KOR = {V:[0,0,"Old ko'rinish (V)"],H:[Math.PI/2,0,"Ustdan ko'rinish (H)"],W:[0,Math.PI/2,"Chapdan ko'rinish (W)"]};
+const korEl = document.getElementById('korinish');
+function korinish(v){
+  rejim = v;
+  document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('faol',b.dataset.v===v));
+  if(KOR[v]){maqRx=KOR[v][0];maqRy=KOR[v][1];korEl.textContent=KOR[v][2];}
+  else korEl.textContent='';
+}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>korinish(b.dataset.v));
+korinish('erkin');
+
+/* ---- Sichqoncha / barmoq bilan aylantirish (kamerasiz ham ishlaydi) ---- */
+let tortish=null;
+renderer.domElement.addEventListener('pointerdown',e=>{tortish={x:e.clientX,y:e.clientY};korinish('erkin');});
+addEventListener('pointerup',()=>tortish=null);
+addEventListener('pointermove',e=>{
+  if(!tortish)return;
+  maqRy += (e.clientX-tortish.x)*0.01; maqRx += (e.clientY-tortish.y)*0.01;
+  maqRx = Math.max(-1.6,Math.min(1.6,maqRx));
+  tortish={x:e.clientX,y:e.clientY};
+});
+renderer.domElement.addEventListener('wheel',e=>{maqZ=Math.max(4,Math.min(16,maqZ+e.deltaY*0.01));e.preventDefault();},{passive:false});
+
+/* ---- Qo'l bilan boshqarish (MediaPipe) ---- */
+const holat = document.getElementById('holat');
+const video = document.getElementById('video');
+const belgi = document.getElementById('belgi'); const bx = belgi.getContext('2d');
+let qolTopuvchi=null, oxirgiImo='', imoVaqt=0;
+function barmoqlar(p){ // ko'rsatkich, o'rta, nomsiz, jimjiloq ochiqmi
+  return [[8,6],[12,10],[16,14],[20,18]].filter(([u,b])=>p[u].y<p[b].y-0.02).length;
+}
+function masofa(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+document.getElementById('bKamera').onclick = async ()=>{
+  holat.textContent='Yuklanmoqda…';
+  try{
+    const {FilesetResolver,HandLandmarker} = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+    const fs = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    qolTopuvchi = await HandLandmarker.createFromOptions(fs,{
+      baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},
+      runningMode:'VIDEO',numHands:1});
+    video.srcObject = await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'}});
+    await video.play();
+    document.getElementById('kamera').style.display='block';
+    document.getElementById('bKamera').classList.add('faol');
+    holat.textContent='Kamera oldida qo\'lingizni ko\'rsating';
+  }catch(err){
+    holat.textContent='Kamera ochilmadi. Brauzerda kameraga ruxsat bering (sahifa https orqali ochilishi kerak).';
+  }
+};
+let oxVideoVaqt=-1;
+function qolniKuzat(){
+  if(!qolTopuvchi||video.readyState<2||video.currentTime===oxVideoVaqt)return;
+  oxVideoVaqt=video.currentTime;
+  const r = qolTopuvchi.detectForVideo(video,performance.now());
+  belgi.width=video.videoWidth;belgi.height=video.videoHeight;
+  bx.clearRect(0,0,belgi.width,belgi.height);
+  const p = r.landmarks&&r.landmarks[0];
+  if(!p){holat.textContent='Qo\'l ko\'rinmayapti';return;}
+  bx.fillStyle='#ffd54a';
+  for(const n of p){bx.beginPath();bx.arc(n.x*belgi.width,n.y*belgi.height,5,0,7);bx.fill();}
+  const soni = barmoqlar(p);
+  const olcham = masofa(p[0],p[9]);
+  const chimdish = masofa(p[4],p[8])/olcham;
+  let imo = soni===4?'kaft':soni===0?'musht':soni===1?'V':soni===2?'H':soni===3?'W':'';
+  if(chimdish<0.35) imo='chimdish';
+  const t=performance.now();
+  if(imo!==oxirgiImo){oxirgiImo=imo;imoVaqt=t;}
+  const barqaror = t-imoVaqt>500;
+  if(imo==='kaft'){
+    if(rejim!=='erkin')korinish('erkin');
+    maqRy = (0.5-p[9].x)*-6;           // oyna kabi: qo'l o'ngga — detal o'ngga
+    maqRx = (p[9].y-0.5)*4;
+    holat.textContent='✋ Aylantirish';
+  }else if(imo==='chimdish'){
+    maqZ = Math.max(4,Math.min(16,4+ (p[9].y)*14));
+    holat.textContent='🤏 Qo\'lni tepaga — kattalashadi, pastga — kichrayadi';
+  }else if(imo==='musht'){
+    holat.textContent='✊ To\'xtatildi';
+  }else if(KOR[imo]&&barqaror){
+    if(rejim!==imo)korinish(imo);
+    holat.textContent=KOR[imo][2];
+  }
+}
+
+/* ---- Chizish sikli ---- */
+function olcham(){
+  const w=innerWidth,h=innerHeight;renderer.setSize(w,h);kam.aspect=w/h;kam.updateProjectionMatrix();
+}
+addEventListener('resize',olcham);olcham();
+renderer.setAnimationLoop(()=>{
+  qolniKuzat();
+  ildiz.rotation.x += (maqRx-ildiz.rotation.x)*0.12;
+  ildiz.rotation.y += (maqRy-ildiz.rotation.y)*0.12;
+  kam.position.z += (maqZ-kam.position.z)*0.12;
+  renderer.render(sahna,kam);
+});
+}
+</script>
+</body>
+</html>
